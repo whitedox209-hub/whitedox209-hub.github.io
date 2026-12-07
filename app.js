@@ -181,10 +181,11 @@ function renderGrid(){
  if(typeof touchUI!=='undefined'&&touchUI)setTimeout(updateFocus,50);
 }
 
-/* autoplay any [data-src] video only while it is on screen */
-let vidObs;
+/* autoplay any [data-src] video only while it is on screen — and never under the open Reels viewer */
+let vidObs;const vidOn=new Set();
+const reelsOn=()=>document.documentElement.classList.contains('reels-on');
 function lazyVideos(){
- vidObs=vidObs||new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.src;v.play().catch(()=>{})}else v.pause()}),{rootMargin:'200px 0px'});
+ vidObs=vidObs||new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){vidOn.add(v);if(!v.src)v.src=v.dataset.src;if(!reelsOn())v.play().catch(()=>{})}else{vidOn.delete(v);v.pause()}}),{rootMargin:'200px 0px'});
  $$('video[data-src]').forEach(v=>{if(!v.dataset.obs){v.dataset.obs=1;vidObs.observe(v)}});
 }
 
@@ -196,7 +197,7 @@ const RV=$('#reels'),RT=$('#reels-track');
 function openReels(feed,start,trigger){
  if(!feed.length)return;
  opener=trigger||document.activeElement;rFeed=feed;rIdx=start;
- $('#hero-video').pause();
+ $('#hero-video').pause();vidOn.forEach(v=>v.pause());
  RT.replaceChildren(...feed.map((it,i)=>{
   const s=el('section',`slide ${it.o}`);s.dataset.i=i;
   const bg=el('div','slide-bg');bg.style.backgroundImage=`url("${safe(it.v.thumb||it.p.poster)}")`;
@@ -257,7 +258,7 @@ function closeReels(fromPop){
  closeSheet();
  const u=new URL(location.href);u.searchParams.delete('project');u.searchParams.delete('i');history.replaceState(null,'',u);
  if(!fromPop&&history.state?.reels)history.back();
- tryPlay();opener?.focus({preventScroll:true});
+ tryPlay();vidOn.forEach(v=>{if(v.isConnected)v.play().catch(()=>{});else vidOn.delete(v)});opener?.focus({preventScroll:true});
 }
 $('#reels-close').onclick=()=>closeReels(false);
 addEventListener('popstate',()=>{if(rOpen)closeReels(true)});
